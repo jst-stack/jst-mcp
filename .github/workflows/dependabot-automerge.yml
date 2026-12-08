@@ -1,36 +1,39 @@
 name: Dependabot auto-merge
 
 on:
-  pull_request_target:
-    types: [opened, reopened, ready_for_review, synchronize]
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: dependabot-automerge-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: dependabot-automerge
+  cancel-in-progress: false
 
 jobs:
   enable:
-    # The pull request author is the trust boundary: Dependabot PRs are ours, and the job never
-    # checks out or executes pull request code. `github.actor` is the wrong selector here because
-    # it is the maintainer, not the bot, when a "Update branch" push re-triggers this workflow.
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
     steps:
-      - id: metadata
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-      # Runs again on every synchronize: a Dependabot rebase or a manual "Update branch" push drops
-      # the auto-merge request, which used to park the pull request until someone squashed it by hand.
-      # Re-arming is idempotent, so repeated runs on the same pull request are harmless.
-      - name: Request auto-merge for non-major updates
-        if: steps.metadata.outputs.update-type != 'version-update:semver-major'
+      - name: Arm auto-merge for non-major Dependabot updates
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge --auto --squash "$PR_URL"
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh pr list --author "app/dependabot" --state open --limit 50 \
+            --json number,isDraft,title --jq '.[] | select(.isDraft|not) | "\(.number)\t\(.title)"' |
+          while IFS=$'\t' read -r number title; do
+            [ -n "$number" ] || continue
+            from=$(printf '%s' "$title" | sed -n 's/.* from \([0-9][0-9]*\)\..* to [0-9][0-9]*\..*/\1/p')
+            to=$(printf '%s' "$title" | sed -n 's/.* from [0-9][0-9]*\..* to \([0-9][0-9]*\)\..*/\1/p')
+            if [ -n "$from" ] && [ -n "$to" ] && [ "$from" != "$to" ]; then
+              echo "skip #$number (major): $title"
+              continue
+            fi
+            gh pr merge "$number" --auto --squash || echo "could not arm #$number"
+          done
