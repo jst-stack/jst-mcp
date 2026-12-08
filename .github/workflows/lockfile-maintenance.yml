@@ -1,0 +1,59 @@
+name: Lockfile maintenance
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: lockfile-maintenance
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: corepack enable
+      - name: Refresh lockfile within declared ranges
+        run: npm update --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Detect changes
+        id: diff
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install updated tree
+        if: steps.diff.outputs.changed == 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify
+        if: steps.diff.outputs.changed == 'true'
+        run: npm run check
+      - name: Audit (non-blocking)
+        if: steps.diff.outputs.changed == 'true'
+        continue-on-error: true
+        run: npm run audit:development
+      - name: Open draft PR
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B chore/lockfile-maintenance
+          git add package-lock.json
+          git commit -m "chore: refresh lockfile"
+          git push --force origin chore/lockfile-maintenance
+          gh pr create --draft --base main --head chore/lockfile-maintenance             --title "chore: refresh lockfile"             --body "Scheduled lockfile maintenance. Mark ready for review to run CI, then merge through the queue." || true

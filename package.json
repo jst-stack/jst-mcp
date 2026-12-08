@@ -67,5 +67,9 @@
     "ssr",
     "model-context-protocol",
     "pi"
-  ]
+  ],
+  "overrides": {
+    "cross-spawn": "^7.1.2",
+    "minimatch@^11.0.0": "^11.0.10"
+  }
 }
