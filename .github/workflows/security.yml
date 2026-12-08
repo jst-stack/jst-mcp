@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
+  workflow_dispatch:
   schedule:
     - cron: '47 3 * * 2'
 permissions:
@@ -10,6 +12,9 @@ permissions:
 jobs:
   development-audit:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -20,8 +25,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run audit:development
+      - name: Open issue on audit failure
+        if: failure() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "Dependency audit failed in:title" --json number --jq '.[0].number')
+          [ -n "$existing" ] || gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Dependency audit failed on main" \
+            --body "Scheduled development audit failed. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
   dependency-review:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -31,6 +45,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          base-sha: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
+          head-sha: ${{ github.event.merge_group.head_sha || github.event.pull_request.head.sha }}
   codeql:
     runs-on: ubuntu-latest
     permissions:
@@ -46,7 +63,7 @@ jobs:
           queries: security-and-quality
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
   scorecard:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'push' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
       contents: read
