@@ -1,14 +1,11 @@
 name: Lockfile maintenance
 
 on:
-  schedule:
-    - cron: '17 5 * * 1'
   workflow_dispatch:
 
 permissions:
   contents: write
   pull-requests: write
-  issues: write
 
 concurrency:
   group: lockfile-maintenance
@@ -45,7 +42,7 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         continue-on-error: true
         run: npm run audit:development
-      - name: Open draft PR
+      - name: Push branch and open draft PR when allowed
         if: steps.diff.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -56,4 +53,4 @@ jobs:
           git add package-lock.json
           git commit -m "chore: refresh lockfile"
           git push --force origin chore/lockfile-maintenance
-          gh pr create --draft --base main --head chore/lockfile-maintenance             --title "chore: refresh lockfile"             --body "Scheduled lockfile maintenance. Mark ready for review to run CI, then merge through the queue." || true
+          gh pr create --draft --base main --head chore/lockfile-maintenance             --title "chore: refresh lockfile"             --body "Manual lockfile refresh. Mark ready for review to run CI, then merge through the queue."             || echo "::warning title=PR not created::The organization blocks GitHub Actions from creating pull requests. Open the PR from chore/lockfile-maintenance manually."

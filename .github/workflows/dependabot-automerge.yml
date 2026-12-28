@@ -20,7 +20,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - name: Arm auto-merge for non-major Dependabot updates
+      - name: Queue non-major Dependabot updates
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -35,5 +35,10 @@ jobs:
               echo "skip #$number (major): $title"
               continue
             fi
-            gh pr merge "$number" --auto --squash || echo "could not arm #$number"
+            id=$(gh pr view "$number" --json id --jq .id)
+            if gh api graphql -f query="mutation { enqueuePullRequest(input:{pullRequestId:\"$id\"}) { mergeQueueEntry { state position } } }" >/dev/null 2>&1; then
+              echo "queued #$number"
+            else
+              echo "not queueable yet: #$number"
+            fi
           done
