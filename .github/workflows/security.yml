@@ -46,8 +46,8 @@ jobs:
           persist-credentials: false
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
-          base-sha: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
-          head-sha: ${{ github.event.merge_group.head_sha || github.event.pull_request.head.sha }}
+          base-ref: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
+          head-ref: ${{ github.event.merge_group.head_sha || github.event.pull_request.head.sha }}
   codeql:
     runs-on: ubuntu-latest
     permissions:
