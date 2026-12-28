@@ -42,6 +42,7 @@ export const sliceOptionsSchema = z
     msw: z.boolean().optional(),
     public: z.boolean().optional(),
     noInstall: z.boolean().optional(),
+    standalone: z.boolean().optional(),
     style: styleSchema.optional(),
   })
   .strict();

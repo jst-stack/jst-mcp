@@ -39,6 +39,7 @@ export interface SliceOptions {
   msw?: boolean;
   public?: boolean;
   noInstall?: boolean;
+  standalone?: boolean;
   style?: StyleValue;
 }
 
@@ -116,6 +117,7 @@ export interface ScaffoldSliceResult {
   nextAction: string;
   dryRun: boolean;
   installFailed: boolean;
+  unwired: boolean;
 }
 
 export interface RecipeResult {

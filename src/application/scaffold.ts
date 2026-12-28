@@ -12,6 +12,7 @@ export function buildScaffoldArgs(kind: SliceKind, name: string, options: SliceO
   appendFlag(args, options.msw, "--msw");
   appendFlag(args, options.public, "--public");
   appendFlag(args, options.noInstall, "--no-install");
+  appendFlag(args, options.standalone, "--standalone");
   if (options.style) {
     args.push("--style", options.style);
   }

@@ -1,3 +1,5 @@
+import { readdir, readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { CommandError } from "../domain/contracts.js";
 import type {
   ScaffoldSliceResult,
@@ -11,7 +13,7 @@ import {
   scaffoldInputSchema,
 } from "../domain/schemas.js";
 import type { RequireJstProject } from "./check.js";
-import { boundSummary, npmCommand } from "./gate.js";
+import { boundSummary, npmCommand, withConsistencyHint } from "./gate.js";
 import type { CommandResult, CommandRunner } from "./ports.js";
 import {
   buildScaffoldArgs,
@@ -45,6 +47,7 @@ interface Outcome {
   nextAction: string;
   dryRun: boolean;
   installFailed: boolean;
+  unwired: boolean;
 }
 
 interface DryRunInput {
@@ -99,6 +102,7 @@ export async function scaffoldSlice(
       nextAction: DRY_RUN_ACTION,
       dryRun: true,
       installFailed: false,
+      unwired: false,
     });
   }
   const run = await runner.run(npmCommand(), [...baseArgs, "--yes"], {
@@ -116,14 +120,62 @@ export async function scaffoldSlice(
   }
   const nextAction =
     extractNextAction(run.stdout) ?? defaultNextAction(layer, name);
+  const unwired = await isUnwired(project.root, layer, name, opts);
+  const baseAction = withConsistencyHint(
+    opts.noInstall ? noInstallNextAction(plannedInstall, nextAction) : nextAction,
+    project.scripts,
+  );
   return buildResult(context, {
     installCommands: opts.noInstall ? plannedInstall : [],
-    nextAction: opts.noInstall
-      ? noInstallNextAction(plannedInstall, nextAction)
-      : nextAction,
+    nextAction: unwired ? unwiredNextAction(baseAction, layer, name) : baseAction,
     dryRun: false,
     installFailed: false,
+    unwired,
   });
+}
+
+async function isUnwired(
+  root: string,
+  layer: string,
+  name: string,
+  opts: SliceOptions,
+): Promise<boolean> {
+  if (opts.standalone) {
+    return false;
+  }
+  const target = resolve(root, "src", layer, name);
+  const sources = await sourceFiles(resolve(root, "src"));
+  for (const file of sources) {
+    if (file.startsWith(target)) {
+      continue;
+    }
+    const text = await readFile(file, "utf8");
+    if (text.includes(`/${layer}/${name}`)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+async function sourceFiles(directory: string): Promise<string[]> {
+  const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
+  const files: string[] = [];
+  for (const entry of entries) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...(await sourceFiles(path)));
+      continue;
+    }
+    if (/\.(?:ts|tsx|js|jsx|mjs)$/u.test(entry.name)) {
+      files.push(path);
+    }
+  }
+  return files;
+}
+
+function unwiredNextAction(action: string, layer: string, name: string): string {
+  const hint = `The generated ${layer} "${name}" is not referenced yet;`;
+  return `${action} ${hint} compose it or pass standalone to acknowledge.`;
 }
 
 async function planDryRun(
@@ -174,6 +226,7 @@ async function recoverWithoutInstall(
     nextAction: nextActionText,
     dryRun: false,
     installFailed: true,
+    unwired: false,
   });
 }
 
@@ -191,5 +244,6 @@ function buildResult(context: ResultContext, outcome: Outcome): ScaffoldSliceRes
     nextAction: outcome.nextAction,
     dryRun: outcome.dryRun,
     installFailed: outcome.installFailed,
+    unwired: outcome.unwired,
   };
 }
