@@ -2,7 +2,7 @@ import { ProjectError } from "../domain/contracts.js";
 import type { CheckResult } from "../domain/contracts.js";
 import { GATE_DEFINITIONS } from "../domain/operational.js";
 import { checkInputSchema, parseInput } from "../domain/schemas.js";
-import { boundSummary, gateNextAction, npmCommand } from "./gate.js";
+import { boundSummary, gateNextAction, npmCommand, withConsistencyHint } from "./gate.js";
 import type { CommandRunner } from "./ports.js";
 
 const DEFAULT_TIMEOUT_MS = 5 * 60_000;
@@ -40,7 +40,10 @@ export async function checkProject(
   });
   const ok = result.exitCode === 0;
   const bounded = boundSummary(result.stdout, result.stderr);
-  const nextAction = dependencyRepairAction(bounded.summary, definition.onFail);
+  const nextAction = withConsistencyHint(
+    dependencyRepairAction(bounded.summary, definition.onFail),
+    project.scripts,
+  );
   return {
     gate,
     script: definition.script,

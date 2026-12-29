@@ -1,0 +1,12 @@
+{
+	"description": "A directory with no JST markers in it or any parent.",
+	"files": {
+		"package.json": "{\"name\":\"plain\",\"scripts\":{}}"
+	},
+	"start": ".",
+	"expected": {
+		"outcome": "error",
+		"missing": ["jst.config.ts", "package.json dependency @jst-stack/*", "package.json script \"create:slice\"", "package.json script \"check\"", "skills/frontend-architecture/SKILL.md"],
+		"nearestRoot": null
+	}
+}

@@ -1,0 +1,16 @@
+{
+	"description": "A JST project nested inside another JST project resolves to its own root.",
+	"files": {
+		"jst.config.ts": "export default {}\n",
+		"skills/frontend-architecture/SKILL.md": "## Ownership\n\nBody.\n",
+		"package.json": "{\"name\":\"outer\",\"scripts\":{\"create:slice\":\"node scripts/create-slice.mjs\",\"check\":\"npm run validate\"},\"devDependencies\":{\"@jst-stack/eslint-plugin\":\"^0.5.3\"}}",
+		"packages/inner/jst.config.ts": "export default {}\n",
+		"packages/inner/skills/frontend-architecture/SKILL.md": "## Ownership\n\nBody.\n",
+		"packages/inner/package.json": "{\"name\":\"inner\",\"scripts\":{\"create:slice\":\"node scripts/create-slice.mjs\",\"check\":\"npm run validate\"},\"devDependencies\":{\"@jst-stack/eslint-plugin\":\"^0.5.3\"}}"
+	},
+	"start": "packages/inner",
+	"expected": {
+		"outcome": "ok",
+		"root": "packages/inner"
+	}
+}

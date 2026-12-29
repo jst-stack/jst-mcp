@@ -13,6 +13,7 @@ import type {
 const ROOT = resolve("/work");
 const SCRIPTS = {
   "create:slice": "node scripts/create-slice.mjs",
+  check: "npm run validate",
   "lint:fix": "eslint --fix",
   "check:release": "npm run check",
   lint: "eslint . && npm run lint:architecture",
@@ -21,7 +22,7 @@ const SCRIPTS = {
 
 class FakeProject implements ProjectAccess {
   async readPackageJson(): Promise<unknown> {
-    return { name: "fixture", scripts: SCRIPTS };
+    return { name: "fixture", scripts: SCRIPTS, devDependencies: { "@jst-stack/eslint-plugin": "^0.5.3" } };
   }
 
   async isDirectory(): Promise<boolean> {

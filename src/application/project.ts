@@ -1,9 +1,23 @@
-import { isAbsolute, relative, resolve } from "node:path";
+import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { ProjectError } from "../domain/contracts.js";
 import type { ProjectAccess } from "./ports.js";
 import type { JstProject } from "./check.js";
-import { SKILL_RELATIVE_PATH } from "../domain/operational.js";
+import {
+  hasJstDependency,
+  missingMarkers,
+  PROJECT_MARKERS,
+} from "../domain/projectMarker.js";
 import { packageVersions } from "../domain/projectStack.js";
+
+export interface ProjectDetection {
+  code: "INVALID_PROJECT";
+  cwd: string;
+  nearestRoot: string | null;
+  candidates: string[];
+  missing: string[];
+  command: string | null;
+  modifiedFiles: [];
+}
 
 export async function requireJstProject(
   project: ProjectAccess,
@@ -11,9 +25,12 @@ export async function requireJstProject(
   projectRoot: string,
 ): Promise<JstProject> {
   const root = await resolveWorkspaceRoot(project, cwd, projectRoot);
+  const missing = await markersMissingAt(project, root);
+  if (missing.length > 0) {
+    throw await detectionError(project, cwd, root, missing);
+  }
   const record = await readManifest(project, root);
   const scripts = readScripts(root, record);
-  await verifyMarkers(project, root);
   const packageManager =
     typeof record.packageManager === "string" && record.packageManager.startsWith("pnpm@")
       ? "pnpm"
@@ -26,6 +43,91 @@ export async function requireJstProject(
     dependencies: packageVersions(record.dependencies),
     devDependencies: packageVersions(record.devDependencies),
   };
+}
+
+async function markersMissingAt(project: ProjectAccess, root: string): Promise<string[]> {
+  let record: Record<string, unknown> = {};
+  let hasManifest = true;
+  try {
+    const manifest = await project.readPackageJson(root);
+    if (typeof manifest !== "object" || manifest === null) {
+      hasManifest = false;
+    } else {
+      record = manifest as Record<string, unknown>;
+    }
+  } catch {
+    hasManifest = false;
+  }
+  let hasPolicy = true;
+  try {
+    await project.readTextFile(resolve(root, PROJECT_MARKERS.policy));
+  } catch {
+    hasPolicy = false;
+  }
+  let hasSkill = true;
+  try {
+    await project.readTextFile(resolve(root, PROJECT_MARKERS.skill));
+  } catch {
+    hasSkill = false;
+  }
+  const scripts = record.scripts;
+  return missingMarkers({
+    hasJstDependency: hasManifest && hasJstDependency(record),
+    hasManifest,
+    hasPolicy,
+    hasSkill,
+    scripts:
+      typeof scripts === "object" && scripts !== null ? Object.keys(scripts as Record<string, unknown>) : [],
+  });
+}
+
+async function detectionError(
+  project: ProjectAccess,
+  cwd: string,
+  requested: string,
+  missing: string[],
+): Promise<ProjectError> {
+  const candidates: string[] = [];
+  let nearestRoot: string | null = null;
+  let current = requested;
+  for (;;) {
+    candidates.push(current);
+    const parent = dirname(current);
+    if (parent === current) {
+      break;
+    }
+    current = parent;
+  }
+  for (const candidate of candidates) {
+    if (candidate === requested) {
+      continue;
+    }
+    if ((await markersMissingAt(project, candidate)).length === 0) {
+      nearestRoot = candidate;
+      break;
+    }
+  }
+  const command = nearestRoot ? `cd ${nearestRoot} && jst_check` : null;
+  const detection: ProjectDetection = {
+    candidates,
+    code: "INVALID_PROJECT",
+    command,
+    cwd,
+    missing,
+    modifiedFiles: [],
+    nearestRoot,
+  };
+  const parts = [
+    `Not a JST project (${requested}): missing ${missing.join(", ")}.`,
+    nearestRoot
+      ? `Nearest JST root: ${nearestRoot}. Run: ${command}`
+      : "No JST project root found in any enclosing directory.",
+    `Candidates: ${candidates.join(", ")}.`,
+    "No files were modified.",
+  ];
+  const error = new ProjectError(parts.join(" "));
+  (error as ProjectError & { detection?: ProjectDetection }).detection = detection;
+  return error;
 }
 
 async function resolveWorkspaceRoot(
@@ -70,21 +172,6 @@ function readScripts(root: string, record: Record<string, unknown>): Record<stri
   if (typeof scripts !== "object" || scripts === null) {
     throw new ProjectError(`No "scripts" section in ${root}/package.json`);
   }
-  const scriptRecord = scripts as Record<string, string>;
-  if (typeof scriptRecord["create:slice"] !== "string") {
-    throw new ProjectError(
-      `Not a JST project (${root}): missing "create:slice" script. Scaffold it with create-jst first.`,
-    );
-  }
-  return scriptRecord;
+  return scripts as Record<string, string>;
 }
 
-async function verifyMarkers(project: ProjectAccess, root: string): Promise<void> {
-  for (const marker of ["jst.config.ts", SKILL_RELATIVE_PATH]) {
-    try {
-      await project.readTextFile(resolve(root, marker));
-    } catch {
-      throw new ProjectError(`Not a JST project (${root}): missing ${marker}.`);
-    }
-  }
-}

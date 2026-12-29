@@ -1,0 +1,19 @@
+{
+	"description": "A subdirectory of a JST project reports the enclosing root and command instead of modifying files.",
+	"files": {
+		"jst.config.ts": "export default {}\n",
+		"skills/frontend-architecture/SKILL.md": "## Ownership\n\nBody.\n",
+		"package.json": "{\"name\":\"outer\",\"scripts\":{\"create:slice\":\"node scripts/create-slice.mjs\",\"check\":\"npm run validate\"},\"devDependencies\":{\"@jst-stack/eslint-plugin\":\"^0.5.3\"}}",
+		"src/features/.gitkeep": ""
+	},
+	"start": "src/features",
+	"expected": {
+		"outcome": "error",
+		"missing": [
+			"jst.config.ts",
+			"package.json",
+			"skills/frontend-architecture/SKILL.md"
+		],
+		"nearestRoot": "."
+	}
+}

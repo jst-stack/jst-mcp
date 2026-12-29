@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0
+
+- `jst_check` reports a bounded gate report with the consistency step and a next-action hint when the policy drifts.
+- Project detection is shared with the generator (FR-052); `INVALID_PROJECT` names the nearest JST root, the candidate roots, and the missing marker, and confirms no files were modified.
+- `jst_scaffold_slice` reports the detected project stack.
+
 ## 0.1.6
 
 - `jst_start_task` reports the project's bounded direct-dependency stack so an agent starts from the real stack instead of the starter defaults, and the workflow says to keep the requested stack.

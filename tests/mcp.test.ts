@@ -82,7 +82,8 @@ describe.skipIf(skip)("jst-mcp stdio black-box", () => {
       resolve(fixtureRoot, "package.json"),
       JSON.stringify({
         name: "mcp-fixture",
-        scripts: { "create:slice": "node help.mjs" },
+        scripts: { "create:slice": "node help.mjs", check: "npm run validate" },
+        devDependencies: { "@jst-stack/eslint-plugin": "^0.5.3" },
       }),
     );
   });

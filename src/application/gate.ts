@@ -42,3 +42,20 @@ export function gateNextAction(outcome: GateOutcome): string {
   }
   return outcome.ok ? outcome.onPass : outcome.onFail;
 }
+
+export function missingConsistencyHint(
+  scripts: Record<string, string>,
+): string | undefined {
+  if (typeof scripts["check:policy"] === "string") {
+    return undefined;
+  }
+  return 'Add a "check:policy" script so the shared policy consistency check runs in the gate.';
+}
+
+export function withConsistencyHint(
+  action: string,
+  scripts: Record<string, string>,
+): string {
+  const hint = missingConsistencyHint(scripts);
+  return hint ? `${action} ${hint}` : action;
+}

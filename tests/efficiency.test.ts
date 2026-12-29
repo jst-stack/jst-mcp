@@ -29,6 +29,7 @@ const SKILL_MD = [
 
 const SCRIPTS = {
   "create:slice": "node scripts/create-slice.mjs",
+  check: "npm run validate",
   "lint:fix": "eslint --fix",
   validate: "tsc",
   "lint:architecture": "jst-lint architecture",
@@ -38,7 +39,7 @@ const SCRIPTS = {
 
 class FakeProject implements ProjectAccess {
   async readPackageJson(): Promise<unknown> {
-    return { name: "fake-jst", scripts: SCRIPTS };
+    return { name: "fake-jst", scripts: SCRIPTS, devDependencies: { "@jst-stack/eslint-plugin": "^0.5.3" } };
   }
   async isDirectory(): Promise<boolean> {
     return true;

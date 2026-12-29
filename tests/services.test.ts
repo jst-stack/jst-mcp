@@ -115,6 +115,7 @@ class FakeProject implements ProjectAccess {
       name: "fake-jst",
       scripts: this.scripts,
       dependencies: {
+        "@jst-stack/eslint-plugin": "^0.5.3",
         react: "^19.0.0",
         "react-router": "^8.0.0",
         zustand: "^5.0.0",
@@ -164,10 +165,12 @@ class RecordingRunner implements CommandRunner {
 
 const JST_SCRIPTS: Record<string, string> = {
   "create:slice": "node scripts/create-slice.mjs",
+  check: "npm run validate",
   "lint:fix": "eslint --fix",
   validate: "tsc",
   "lint:architecture": "jst-lint architecture",
   lint: "eslint . && npm run lint:architecture",
+  "check:policy": "jst-lint consistency",
   "check:release": "npm run check && npm run test:e2e",
 };
 
@@ -411,9 +414,11 @@ ${JSON.stringify({
     ]);
     expect(result.dependencies).toEqual(["zod"]);
     expect(result.installCommands).toEqual([]);
-    expect(result.nextAction).toBe(
+    expect(result.unwired).toBe(true);
+    expect(result.nextAction).toContain(
       "compose @/entities/account/account.public from an owning page.",
     );
+    expect(result.nextAction).toContain('not referenced yet');
 
     expect(runner.calls).toHaveLength(2);
     expect(runner.calls[0]!.args).toEqual([
@@ -443,6 +448,21 @@ ${JSON.stringify({
     }
   });
 
+
+  it("acknowledges an unwired slice when standalone is requested", async () => {
+    const runner = new RecordingRunner();
+    const ok = { exitCode: 0, stderr: "", timedOut: false };
+    runner.respond({ ...ok, stdout: dryRun }, { ...ok, stdout: realRun });
+    const result = await make(runner).scaffoldSlice({
+      projectRoot: ".",
+      kind: "entity",
+      name: "account",
+      options: { standalone: true },
+    });
+    expect(result.unwired).toBe(false);
+    expect(result.nextAction).toBe("compose @/entities/account/account.public from an owning page.");
+    expect(runner.calls[0]!.args).toContain("--standalone");
+  });
 
   it("fails fast on invalid names before running anything", async () => {
     const runner = new RecordingRunner();
