@@ -12,7 +12,7 @@ MCP server and Pi extension for [JST](https://github.com/jst-stack) architecture
 | Tool | Purpose |
 | --- | --- |
 | `jst_start_task` | Classify the brief as a direct file/docs change, local UI edit, existing-workflow change, or new boundary; return only its workflow and relevant architecture sections. Generator discovery runs only for a new boundary. |
-| `jst_scaffold_slice` | Validate kind/name/options and invoke the project-local `create:slice` generator; return created paths, exact deferred-install commands, and the next action. |
+| `jst_scaffold_slice` | Validate kind/name/options and invoke the project-local `create:slice` generator; return created paths, exact deferred-install commands, and the next action. Set `standalone: true` to mark an intentionally unreferenced slice so the dead-code gate accepts it until it is wired. |
 | `jst_get_recipe` | Return a project-local implementation recipe, including SSR-safe runtime mocking through an injected repository adapter. |
 | `jst_get_section` | Return the complete, untruncated text of one architecture section; use it when a `jst_start_task` section is marked `truncated`. |
 | `jst_check` | Run an existing npm script (`fix`, `fast`, `architecture`, `release`) and return the exit status, a bounded diagnostic summary, and the prescribed next action. |
@@ -80,7 +80,7 @@ The MCP reads direct dependencies from the active project's `package.json` on ev
 
 The start response includes a machine-readable `completionRequirement`. A task is complete only after the required gate returns `ok: true` and a `completionReceipt`.
 
-The user's brief defines the intended stack. Detected dependencies describe the current implementation; they are not permission to substitute another stack. The `stateful` scaffold option specifically generates Reatom wiring and should only be selected when Reatom is requested or already chosen by the project.
+The user's brief defines the intended stack. Detected dependencies describe the current implementation; they are not permission to substitute another stack. The `stateful` scaffold option specifically generates Reatom wiring and should only be selected when Reatom is requested or already chosen by the project. The `standalone` scaffold option forwards `--standalone` to the generator, which marks the slice files with `// jst-standalone` so the dead-code gate accepts them before wiring; compose the slice instead when you can wire it now.
 
 ## Install: Pi
 
@@ -115,6 +115,7 @@ npm run check   # lint + build + test + npm pack --dry-run
 
 ## Known limitations
 
+- `jst_scaffold_slice` reports `unwired: true` and a compose-or-standalone hint when no file outside the slice references it; passing `standalone: true` suppresses the hint and marks the slice standalone.
 - `jst_scaffold_slice` runs the generator twice: a `--dry-run` to read the exact file plan, then the real run. Set `dryRun: true` to stop after the plan and get `createdPaths` and `installCommands` without writing files. With `noInstall`, use the returned exact `installCommands` before running a gate.
 - If the generator's install phase fails (for example an npm `EOVERRIDE` conflict), `jst_scaffold_slice` retries with `--no-install`, still creates the slice, and returns `installFailed: true` with the exact commands to finish installing.
 - Diagnostic summaries are bounded to the last 4000 characters; full output is not preserved.
