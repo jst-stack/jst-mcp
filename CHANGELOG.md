@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- Register the packaged Pi extension (`@jst-stack/mcp/pi`) when the global install has no local extension file.
+
 ## 1.0.0
 
 - `jst_check` reports a bounded gate report with the consistency step and a next-action hint when the policy drifts.

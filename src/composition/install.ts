@@ -48,6 +48,10 @@ export function mergeSettings(
   return { ...existing, extensions: [...list, extensionPath] };
 }
 
+export function extensionReference(extensionPath: string): string {
+  return existsSync(extensionPath) ? extensionPath : "@jst-stack/mcp/pi";
+}
+
 async function readJson(path: string): Promise<Record<string, unknown>> {
   return existsSync(path)
     ? (JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>)
@@ -80,7 +84,8 @@ export async function runInit(options: InitOptions = {}): Promise<InitResult> {
   const configPath = join(directory, "mcp.json");
   const settingsPath = join(directory, "settings.json");
   const binPath = distPath("../bin/jst-mcp.js");
-  const extensionPath = distPath("../pi/extension.js");
+  const localExtensionPath = distPath("../pi/extension.js");
+  const extensionPath = extensionReference(localExtensionPath);
   const config = await readJson(configPath);
   const settings = await readJson(settingsPath);
   const mergedConfig = mergeMcpConfig(config, binPath);
