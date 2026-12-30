@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { mergeMcpConfig, mergeSettings, runInit } from "../src/composition/install.js";
+import { extensionReference, mergeMcpConfig, mergeSettings, runInit } from "../src/composition/install.js";
 
 const dirs: string[] = [];
 
@@ -26,6 +26,12 @@ describe("mergeMcpConfig", () => {
 });
 
 describe("mergeSettings", () => {
+  it("uses the package subpath when installed globally", () => {
+    expect(extensionReference("/missing/global/node_modules/@jst-stack/mcp/dist/pi/extension.js")).toBe(
+      "@jst-stack/mcp/pi",
+    );
+  });
+
   it("appends the extension once and preserves other keys", () => {
     const merged = mergeSettings({ theme: "dark", extensions: ["other"] }, "/abs/ext.js");
     expect(merged.theme).toBe("dark");
